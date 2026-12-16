@@ -1,6 +1,6 @@
 {
   "name": "@realtyua/form-engine",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Declarative form engine with Jekyll and Eleventy adapters",
   "type": "module",
   "main": "./runtime/app.js",
@@ -11,6 +11,7 @@
     "./schema/form-config.schema.json": "./schema/form-config.schema.json",
     "./adapters/jekyll/*": "./adapters/jekyll/*",
     "./adapters/eleventy/*": "./adapters/eleventy/*",
+    "./tools/*": "./tools/*",
     "./package.json": "./package.json"
   },
   "files": [

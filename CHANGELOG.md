@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-16
+
+### Added
+
+- Eleventy adapter: dynamic submit endpoint resolution from site config keys
+  (`...Endpoint` / `..._endpoint` -> kebab-case form id) with
+  `config.submit.action` priority and generic `defaultFormEndpoint` fallback.
+  No per-form name list in adapter code; legacy `demo` default remains when no
+  explicit/default endpoint is configured.
+- Runtime payloads: include form identity (`form: config.id`) in multipart and
+  JSON submit payloads (backward-compatible when `formId` is omitted).
+- Form manifests: `tools/form-manifest.mjs` (`buildFormManifest`) and
+  `tools/form-manifests.mjs` generator produce `/assets/data/forms/<id>.json`
+  for form configs; `add-property` also keeps legacy
+  `/assets/data/form-config.json` alias. Eleventy adapter can write manifests
+  only when `opts.manifestsDir` is passed explicitly.
+- Schema/docs: `submit.sendEmail` boolean in config schema; docs for endpoint
+  resolution, manifest contract, and `docs/worker-contract.md`.
+
+### Changed
+
+- Package exports include `./tools/*`; version bumped to `1.0.11`.
+
 ## [1.0.10] - 2026-11-24
 
 ### Fixed
