@@ -197,12 +197,13 @@ export function payloadEncoding(config, profile) {
 export function buildRequestInit(ctx, tokens, photos) {
   const { config, data, form, controller, profile } = ctx;
   const method = (config.submit && config.submit.method) || 'POST';
+  const formId = config && config.id;
   if (payloadEncoding(config, profile) === 'multipart') {
-    return { method, body: toFormData(buildPayload(data, tokens, photos)) };
+    return { method, body: toFormData(buildPayload(data, tokens, photos, formId)) };
   }
   const primary = findWidgets(config, 'captcha')[0];
   const primaryToken = primary ? ((tokens || {})[captchaTokenKey(primary, config)] || '') : '';
-  const payload = buildJsonPayload(form, controller, primaryToken);
+  const payload = buildJsonPayload(form, controller, primaryToken, formId);
   for (const [key, value] of Object.entries(tokens || {})) payload[key] = value;
   return {
     method,

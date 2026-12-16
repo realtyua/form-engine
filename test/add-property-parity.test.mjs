@@ -35,6 +35,7 @@ import {
 import {
   buildPayload,
   toFormData,
+  buildJsonPayload,
   AP_ERROR_TEXTS,
   AP_ERROR_GENERIC,
 } from '../runtime/submit.js';
@@ -272,10 +273,35 @@ test('buildPayload and toFormData', () => {
   assert.equal(payload.data, JSON.stringify({ price: '1000' }));
   assert.deepEqual(payload.fields, [{ name: 'cf-turnstile-response', value: 'tok' }]);
   assert.deepEqual(payload.images, [1, 2]);
+  assert.equal(Object.prototype.hasOwnProperty.call(payload, 'form'), false);
   const fd = toFormData(payload);
   assert.equal(fd.get('data'), payload.data);
   assert.equal(fd.get('cf-turnstile-response'), 'tok');
   assert.equal(fd.getAll('images').length, 2);
+});
+
+test('buildPayload includes form id when provided', () => {
+  const payload = buildPayload({ price: '1000' }, { 'cf-turnstile-response': 'tok' }, { list: [] }, 'add-rent');
+  assert.equal(payload.form, 'add-rent');
+  const fd = toFormData(payload);
+  assert.equal(fd.get('form'), 'add-rent');
+});
+
+test('buildJsonPayload includes form id when provided', () => {
+  const form = {
+    querySelectorAll() {
+      return [
+        { name: 'name', value: 'Jane', getAttribute: () => '' },
+        { name: 'website', value: '', getAttribute: () => 'text' },
+      ];
+    },
+  };
+  const controller = { getData: () => ({ source: 'test' }) };
+  const payload = buildJsonPayload(form, controller, 'tok', 'contact-form');
+  assert.equal(payload.form, 'contact-form');
+  assert.equal(payload.source, 'test');
+  assert.equal(payload.name, 'Jane');
+  assert.equal(payload['cf-turnstile-response'], 'tok');
 });
 
 test('AP_ERROR_TEXTS matches uk.yml copy', () => {

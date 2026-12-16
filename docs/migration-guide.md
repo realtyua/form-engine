@@ -444,15 +444,21 @@ The plugin:
 
 ```yaml
 baseurl: ""
-add_property_endpoint: "/api/add-property"
-notify_endpoint: "/api/notify"
-demo_endpoint: "/api/demo"
+# Endpoint resolution is generic (no per-form code list):
+# - <form_id>_endpoint key (snake_case) is resolved by convention
+# - default_form_endpoint is fallback for any form
+# - config.submit.action in the form config overrides both
+default_form_endpoint: "/api/forms"
+add_property_endpoint: "/api/add-property"   # optional explicit override
+notify_endpoint: "/api/notify"               # optional explicit override
 turnstile_enabled: false
 turnstile_sitekey: "0x4AAAAAAA"
 usd: 41.50
 eur: 45.20
 nbu: 41.30
 ```
+
+For Eleventy site config (`src/_data/site.js`), the same convention applies with camelCase keys (e.g. `addRentEndpoint`, `defaultFormEndpoint`).
 
 ### Chrome Copy (`_data/uk.yml`)
 

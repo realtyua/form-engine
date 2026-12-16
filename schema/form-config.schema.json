@@ -286,6 +286,10 @@
           "description": "How the worker's reply is read back. Defaults to success.",
           "enum": ["success", "errors"]
         },
+        "sendEmail": {
+          "description": "Manifest flag for the worker: whether a real submission should send email. Defaults to true when omitted.",
+          "type": "boolean"
+        },
         "errors": {
           "description": "Worker code -> user copy. Overrides the engine's built-in map, so a form can carry its own messages in its own file.",
           "type": "object",

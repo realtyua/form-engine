@@ -330,7 +330,7 @@ label:
 
 ```yaml
 submit:
-  action: "/api/submit"       # Required. Form action URL
+  action: "/api/submit"       # Optional. Explicit endpoint URL (highest priority)
   method: "POST"              # POST | PUT | PATCH (default: POST)
   endpoint: "/worker"         # Worker route (internal)
   captcha:
@@ -342,6 +342,7 @@ submit:
   error: "/error"             # Redirect on error
   encoding: "json"            # json | multipart (see precedence below)
   response: "success"         # success | errors (how to read worker reply)
+  sendEmail: true             # Manifest flag for worker: send email for real submissions (default: true)
   errors:                     # Worker code → user message map
     "1001": "Це оголошення вже існує"
     "1002": "Перевірте телефон"
@@ -352,6 +353,28 @@ submit:
 forces `multipart`, and otherwise the historical profile default applies
 (`multipart` for `page`, `json` for `modal`). Choose the format in the config
 when the same form must keep one payload contract in both modes.
+
+### Endpoint resolution (adapter-side)
+
+The form config stays site-agnostic. Adapters resolve the submit endpoint by convention (no per-form name list):
+
+1. `config.submit.action` (highest priority).
+2. Site key matching the form id: `addRentEndpoint` / `add_rent_endpoint` -> `add-rent` (camelCase `...Endpoint` or snake_case `..._endpoint`, normalized to kebab-case id).
+3. `site.defaultFormEndpoint` (or `default_form_endpoint`) as fallback for any form.
+4. Legacy default: `demo` falls back to `/api/demo` when no explicit/default endpoint is configured.
+
+The Eleventy adapter resolves keys dynamically from site config; the Jekyll plugin uses the same `<name>_endpoint` convention.
+
+### Worker manifest
+
+The engine can publish a worker-facing manifest per form config:
+
+- `tools/form-manifest.mjs` exports `buildFormManifest(config)` (pure).
+- `tools/form-manifests.mjs` generates `<out-dir>/forms/<id>.json` for all valid form configs and keeps `<out-dir>/form-config.json` as a legacy alias for `add-property`.
+
+Manifest shape: `id`, `fields` (flattened, without `type: "widgets"`), `location` / `locationWidget` (when present), `captcha` (when present), `settings`, `submit.sendEmail` (defaults to `true`).
+
+Eleventy adapter writes manifests only when `opts.manifestsDir` is passed explicitly. Jekyll/CI can call `node tools/form-manifests.mjs --data-dir <dir> --out-dir <dir>` (or the Jekyll wrapper `adapters/jekyll/tools/gen-form-manifests.mjs`).
 
 ---
 

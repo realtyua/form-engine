@@ -29,6 +29,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { buildFormManifest } from '../../../tools/form-manifest.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,9 +41,11 @@ const DEFAULT_SITE_DIR = process.cwd();
 const DEFAULT_DATA_DIR = path.join(DEFAULT_SITE_DIR, 'src', '_data');
 const DEFAULT_ENGINE_DIR = path.join(__dirname, '..', '..', '..', 'runtime');
 
-// Site-specific submit endpoints, keyed by form id. The config stays
-// site-agnostic - it never carries a worker URL - so the adapter is the only
-// place that knows where this site sends each form.
+// Site-specific submit endpoints. The config stays site-agnostic - it never
+// carries a worker URL - so the adapter is the only place that knows where this
+// site sends each form. Keys are resolved by convention (no per-form name list):
+//   addPropertyEndpoint / add_property_endpoint -> "add-property"
+//   defaultFormEndpoint                         -> fallback for any form
 async function loadSiteConfig(siteDir) {
   const sitePath = path.join(siteDir, 'src', '_data', 'site.js');
   if (fs.existsSync(sitePath)) {
@@ -61,9 +64,36 @@ function pathToFileURL(filePath) {
   return new URL(`file://${filePath.replace(/\\/g, '/')}`);
 }
 
-function endpointFor(name, config, endpoints) {
+function toKebab(name) {
+  return String(name)
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/[_\s]+/g, '-')
+    .toLowerCase();
+}
+
+function collectEndpoints(site) {
+  const out = {};
+  for (const [key, value] of Object.entries(site || {})) {
+    if (typeof value !== 'string' || !value) continue;
+    if (key === 'defaultFormEndpoint' || key === 'default_form_endpoint') continue;
+    let name = null;
+    if (key.endsWith('Endpoint')) name = toKebab(key.slice(0, -'Endpoint'.length));
+    else if (key.endsWith('_endpoint')) name = toKebab(key.slice(0, -'_endpoint'.length));
+    if (name) out[name] = value;
+  }
+  // Legacy default: demo endpoint used to fall back to /api/demo.
+  if (!out.demo && !site?.defaultFormEndpoint && !site?.default_form_endpoint) {
+    out.demo = '/api/demo';
+  }
+  return out;
+}
+
+function endpointFor(name, config, endpoints, site) {
   if (config.submit && config.submit.action) return config.submit.action;
-  return endpoints[name];
+  if (endpoints[name]) return endpoints[name];
+  const fallback = site && (site.defaultFormEndpoint || site.default_form_endpoint);
+  if (typeof fallback === 'string' && fallback) return fallback;
+  return undefined;
 }
 
 // The same shape guard the Jekyll plugin uses: a file in _data is a form only
@@ -143,11 +173,7 @@ export default async function registerForms(eleventyConfig, opts = {}) {
 
   // Resolve site config
   const site = opts.site || await loadSiteConfig(siteDir);
-  const endpoints = {
-    'add-property': site.addPropertyEndpoint,
-    'demo': site.demoEndpoint || '/api/demo',
-    'notify': site.notifyEndpoint,
-  };
+  const endpoints = collectEndpoints(site);
 
   // name -> the rendered page fragment, and name -> the parsed config behind
   // it. The modal islands are serialized from the parsed configs, never
@@ -185,11 +211,27 @@ export default async function registerForms(eleventyConfig, opts = {}) {
         theme: config.theme,
         base: '',
         version,
-        endpoint: endpointFor(name, config, endpoints),
+        endpoint: endpointFor(name, config, endpoints, site),
         rates: config.rates,
         mapCss: readVendor('src/assets/vendor/leaflet.css', siteDir),
         mapJs: readVendor('src/assets/vendor/leaflet.js', siteDir),
       }));
+    }
+
+    // Optional: publish worker manifests when an explicit output dir is given.
+    // No implicit writes - sites call tools/form-manifests.mjs or pass manifestsDir.
+    if (opts.manifestsDir) {
+      const manifestsDir = path.resolve(opts.manifestsDir);
+      const formsDir = path.join(manifestsDir, 'forms');
+      fs.mkdirSync(formsDir, { recursive: true });
+      for (const [name, config] of configs) {
+        const manifest = buildFormManifest(config);
+        const json = JSON.stringify(manifest, null, 2) + '\n';
+        fs.writeFileSync(path.join(formsDir, `${name}.json`), json, 'utf8');
+        if (name === 'add-property') {
+          fs.writeFileSync(path.join(manifestsDir, 'form-config.json'), json, 'utf8');
+        }
+      }
     }
   });
 
