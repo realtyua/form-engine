@@ -161,6 +161,8 @@ export function renderPage(config, opts = {}) {
   const { name, themeName, theme, flags, version, scriptUrl, endpoint, copy, turnstile, captchaUrl, rates } = ctx;
 
   const island = {
+    id: config.id || name,
+    version: config.version,
     theme: themeName,
     behavior: config.behavior || {},
     settings: config.settings || {},
