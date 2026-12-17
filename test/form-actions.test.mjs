@@ -144,6 +144,9 @@ test('the page profile keeps the wizard submit contract with shared action state
   };
   const html = renderPage(config, { name: 'wizard', endpoint: '/api/wizard' });
   const { window } = parseHTML(html);
+  const island = JSON.parse(window.document.getElementById('wizard-config').textContent);
+  assert.equal(island.id, 'wizard', 'the page island must carry the id the submit payload uses as form');
+  assert.equal(island.version, 1, 'the page island must carry the config version like the modal island');
   globalThis.window = window;
   globalThis.document = window.document;
   globalThis.Element = window.Element;
@@ -167,8 +170,22 @@ test('the page profile keeps the wizard submit contract with shared action state
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/wizard');
   assert.ok(calls[0].init.body instanceof window.FormData);
+  assert.equal(calls[0].init.body.get('form'), 'wizard', 'the page payload identifies the form for the worker');
   assert.match(calls[0].init.body.get('data') || '', /P-11/);
   assert.equal(submit.getAttribute('data-action-state'), 'idle');
+});
+
+test('the page island falls back to the render name when the config has no id', () => {
+  const html = renderPage({
+    version: 1,
+    theme: 'bootstrap4',
+    behavior: { mode: 'page' },
+    submit: { action: '/api/unnamed' },
+    steps: [{ id: 'main', rows: [{ fields: [{ name: 'reference', type: 'text', label: 'Ref' }] }] }],
+  }, { name: 'unnamed', endpoint: '/api/unnamed' });
+  const island = html.match(/<script id="unnamed-config" type="application\/json">([\s\S]*?)<\/script>/);
+  assert.ok(island, 'missing unnamed-config island');
+  assert.equal(JSON.parse(island[1]).id, 'unnamed');
 });
 
 test('generated actions follow the theme vocabulary and copy overrides', () => {

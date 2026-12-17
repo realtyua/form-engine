@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `runtime/shell.js`: page config islands now carry `id` and `version` like modal islands, so page submits include the `form` identity required by the generic worker contract. Example runtimes synced.
+
 ## [1.0.11] - 2026-12-16
 
 ### Added
