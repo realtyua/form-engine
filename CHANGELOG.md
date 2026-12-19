@@ -19,6 +19,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the single-file and directory CLIs; `validate-config.mjs <file> --strict`
   keeps its existing output and exit behaviour.
 
+### Fixed
+
+- `runtime/modals.js`: Tailwind (non-Bootstrap) dialogs now close from
+  `[data-dismiss="modal"]` and Escape with the full `hide` -> `hidden`
+  lifecycle, `hidden`/`aria-hidden` cleanup and `behavior.events` names.
+  Bootstrap dialogs remain under jQuery/Bootstrap control. Exported
+  `showModal()`/`hideModal()` so the form glue can reuse the same lifecycle.
+- `runtime/modal-form.js`: status blocks, notices, submit state and field
+  groups use theme-neutral visibility (`node.hidden`, with legacy `d-none`
+  kept in sync), so success/error appears in both Tailwind and Bootstrap
+  without site CSS. `behavior.events` is published on the dialog; a MOD-20
+  `hide.bs.modal` workaround finishing the hide itself no longer receives a
+  duplicate `hidden.bs.modal`.
+- Example runtime copies synced and regression tests added for close paths,
+  Escape, custom event names and status visibility in both themes.
+
 ## [1.0.12] - 2026-12-17
 
 ### Fixed

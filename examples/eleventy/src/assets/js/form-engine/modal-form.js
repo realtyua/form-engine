@@ -8,6 +8,7 @@
 import { CAPTCHA_REQUIRED_TEXT } from './data.js';
 import { buildJsonPayload } from './submit.js';
 import { setupWidgets } from './widget-glue.js';
+import { hideModal } from './modals.js';
 import {
   bootForm, captchaAction, captchaEnabled, captchaSelector, captchaSolved, captchaTokenKey,
   ensureStatusEl, ensureSubmitButton, escapeSelector, findAction, findNode,
@@ -16,6 +17,21 @@ import {
 } from './form-runtime.js';
 
 const GENERIC_ERROR_TEXT = 'На жаль, сталася помилка. Спробуйте ще раз пізніше.';
+
+/**
+ * Theme-neutral visibility: the `hidden` property is honoured by Bootstrap and
+ * Tailwind alike. Both class vocabularies are kept in sync (`d-none` for the
+ * MOD-20 site workaround, `hidden` for Tailwind configs), so a status node
+ * needs no theme-specific CSS.
+ */
+function setVisible(node, visible) {
+  if (!node) return;
+  node.hidden = !visible;
+  if (node.classList) {
+    if (visible) node.classList.remove('d-none', 'hidden');
+    else node.classList.add('d-none', 'hidden');
+  }
+}
 
 function modalBehavior(config) {
   const behavior = (config && config.behavior) || {};
@@ -103,19 +119,16 @@ function setupModal(ctx) {
       const def = err.getAttribute('data-default-text');
       if (def) err.textContent = def;
     }
-    err.classList.remove('d-none');
+    setVisible(err, true);
   };
   const hideError = () => {
-    const err = errorEl();
-    if (err) err.classList.add('d-none');
+    setVisible(errorEl(), false);
   };
   const hideSuccess = () => {
-    const ok = successEl();
-    if (ok) ok.classList.add('d-none');
+    setVisible(successEl(), false);
   };
   const showSuccess = () => {
-    const ok = successEl() || ensureStatusEl(form, 'success');
-    if (ok) ok.classList.remove('d-none');
+    setVisible(successEl() || ensureStatusEl(form, 'success'), true);
   };
 
   // Prefill generic page context (behavior.seed) and keep hidden fields in sync.
@@ -211,14 +224,14 @@ function setupModal(ctx) {
       if (captchaLocal()) {
         controller.setCaptchaSolved(field.name, true);
         const notice = noticeEl();
-        if (notice) notice.classList.remove('d-none');
+        setVisible(notice, true);
         continue;
       }
       controller.setCaptchaSolved(field.name, false);
       controller.setCaptchaToken(field.name, '');
       const notice = noticeEl();
-      if (notice) notice.classList.add('d-none');
-      if (retryNotice) retryNotice.classList.add('d-none');
+      setVisible(notice, false);
+      setVisible(retryNotice, false);
       if (typeof window === 'undefined' || typeof window.turnstile === 'undefined') {
         later(mountCaptcha, 250);
         return;
@@ -231,7 +244,7 @@ function setupModal(ctx) {
             later(mountCaptcha, 700);
             return;
           }
-          if (retryNotice) retryNotice.classList.remove('d-none');
+          setVisible(retryNotice, true);
           showError('Не вдалося завантажити перевірку.');
         });
         mounted = true;
@@ -261,14 +274,11 @@ function setupModal(ctx) {
   const restoreSubmit = () => {
     if (!submitBtn) return;
     setActionState(submitBtn, 'idle', config);
-    submitBtn.classList.remove('d-none');
+    setVisible(submitBtn, true);
   };
 
   const setGroupsVisible = (visible) => {
-    for (const group of qsa('[data-field-group]')) {
-      if (visible) group.classList.remove('d-none');
-      else group.classList.add('d-none');
-    }
+    for (const group of qsa('[data-field-group]')) setVisible(group, visible);
   };
 
   const resetForm = () => {
@@ -279,10 +289,8 @@ function setupModal(ctx) {
     form.classList.remove('was-validated');
     widgets.extras.resetWidgets();
     setGroupsVisible(true);
-    const notice = noticeEl();
-    if (notice) notice.classList.add('d-none');
-    const retryNotice = retryNoticeEl();
-    if (retryNotice) retryNotice.classList.add('d-none');
+    setVisible(noticeEl(), false);
+    setVisible(retryNoticeEl(), false);
     seedInputs(true);
     for (const field of captchaFields) syncCaptchaState(field);
     restoreSubmit();
@@ -305,9 +313,13 @@ function setupModal(ctx) {
   const events = {
     show: behavior.events.show || 'show.bs.modal',
     shown: behavior.events.shown || 'shown.bs.modal',
+    hide: behavior.events.hide || 'hide.bs.modal',
     hidden: behavior.events.hidden || 'hidden.bs.modal',
   };
   if (modalEl) {
+    // bindModals() has no config; publish the names on the dialog so open,
+    // dismiss and Escape emit the same events the glue listens to.
+    modalEl.setAttribute('data-form-modal-events', JSON.stringify(events));
     onModalEvent(modalEl, events.show, () => { if (behavior.reset) resetForm(); });
     onModalEvent(modalEl, events.shown, mountCaptcha);
     onModalEvent(modalEl, events.hidden, unmountCaptcha);
@@ -323,7 +335,6 @@ function setupModal(ctx) {
     reset: () => { if (behavior.reset) resetForm(); },
     cancel: () => {
       if (!modalEl) return;
-      const hideEvent = behavior.events.hide || 'hide.bs.modal';
       if (jq && typeof jq === 'function') {
         const wrapped = jq(modalEl);
         if (wrapped && typeof wrapped.modal === 'function') {
@@ -331,13 +342,25 @@ function setupModal(ctx) {
           return;
         }
       }
-      modalEl.dispatchEvent(new Event(hideEvent, { bubbles: true }));
+      if (modalEl.classList && modalEl.classList.contains('modal')) {
+        // Bootstrap dialogs are never hidden by this helper; without jQuery the
+        // configured hide event is still the only lifecycle the page can see.
+        const view = modalEl.ownerDocument && modalEl.ownerDocument.defaultView;
+        const CustomEventCtor = (view && view.CustomEvent) ||
+          (typeof CustomEvent !== 'undefined' ? CustomEvent : Event);
+        modalEl.dispatchEvent(new CustomEventCtor(events.hide, { bubbles: true }));
+        return;
+      }
+      // Without Bootstrap, a bare `hide` event leaves the Tailwind overlay
+      // visible. The shared helper applies hidden/aria-hidden and emits the
+      // full hide -> hidden lifecycle; Bootstrap still goes through jQuery.
+      hideModal(modalEl);
     },
   }, modalEl || root);
 
   const applySuccessHooks = () => {
-    for (const node of findNodes(root, behavior.success.hide)) node.classList.add('d-none');
-    for (const node of findNodes(root, behavior.success.show)) node.classList.remove('d-none');
+    for (const node of findNodes(root, behavior.success.hide)) setVisible(node, false);
+    for (const node of findNodes(root, behavior.success.show)) setVisible(node, true);
   };
 
   // --------------------------------------------------------------- submit -----
@@ -405,18 +428,17 @@ function setupModal(ctx) {
       if (!ok || !body || !body.success) {
         failed = true;
         if (controller.setServerErrors && body && body.errors) controller.setServerErrors(body.errors);
+        hideSuccess();
         showError(responseError(body));
         if (Captcha && body && String(body.code || '').indexOf('E_CAPTCHA') === 0) {
-          const retryNotice = retryNoticeEl();
-          if (retryNotice) retryNotice.classList.remove('d-none');
+          setVisible(retryNoticeEl(), true);
         }
         return;
       }
       setGroupsVisible(false);
-      const notice = noticeEl();
-      if (notice) notice.classList.add('d-none');
+      setVisible(noticeEl(), false);
       showSuccess();
-      if (submitBtn) submitBtn.classList.add('d-none');
+      setVisible(submitBtn, false);
       applySuccessHooks();
     },
     error: () => { failed = true; },
