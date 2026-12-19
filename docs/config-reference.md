@@ -668,6 +668,11 @@ node tools/validate-config.mjs _data/my-form.yml --strict
 
 # Non-strict (allows unknown keys, useful for exploration)
 node tools/validate-config.mjs _data/my-form.yml
+
+# Validate every *.yml in a data directory (no per-form name list)
+node tools/validate-configs.mjs _data --strict
 ```
 
 The `--strict` flag ensures your config uses only keys the renderer understands. Unknown keys are reported but don't break the build in non-strict mode.
+
+The directory form uses the same parser, schema and strict rules as the single-file tool, so a newly added YAML config is gated without editing any script or test. It prints the file name for every result and exits 1 on the first file with schema errors — or, under `--strict`, with keys outside the schema. Use it as the site-wide data gate instead of maintaining a list of config names.
