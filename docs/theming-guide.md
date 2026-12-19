@@ -246,6 +246,27 @@ export default {
 
 The `SAFELIST` contains all responsive column spans (`md:col-span-6`, etc.) and modal sizes that are composed at runtime and would otherwise be purged.
 
+### Modal lifecycle and status visibility
+
+The Tailwind theme emits plain overlay dialogs with `data-dismiss="modal"` on
+the backdrop and close button. `runtime/modals.js` owns their open/close
+lifecycle: `data-toggle="modal"` opens them; the dismiss controls and Escape
+close them with `hide` -> `hidden`, applying `hidden` and `aria-hidden`. The
+`hidden` attribute is enough for both themes (the Tailwind skin makes it win
+over utilities), so no `d-none` stylesheet is required. Bootstrap dialogs
+(`.modal`) are left to Bootstrap/jQuery.
+
+`behavior.events` names are published on the mounted dialog, so custom
+`show/shown/hide/hidden` names are used consistently. If a site already
+finishes a hide on the `hide` event (MOD-20), the engine detects the finished
+state and does not dispatch `hidden` a second time; the site's scroll-lock
+cleanup still runs.
+
+Status blocks, notices, submit controls and field groups are toggled by the
+modal glue with the `hidden` property. The legacy `d-none` class is kept in
+sync for existing site workarounds, but a theme never has to map or style it:
+put `hidden` on a status node and the engine will show/hide it in either theme.
+
 ---
 
 ## Theme-Aware Widgets

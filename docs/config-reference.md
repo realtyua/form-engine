@@ -424,6 +424,17 @@ button; page chrome already ships the wizard actions. Both profiles expose the
 same shared action states (`disabled`, `aria-busy`, `data-action-state`,
 `[data-action-label]`, `[data-action-busy]`) for loading/success/error/retry.
 
+For modal mode, `[data-dismiss="modal"]` (close button and backdrop) and Escape
+close a non-Bootstrap dialog through the shared `runtime/modals.js` lifecycle:
+`hide` -> `hidden`, `hidden`/`aria-hidden` applied. The same event names are
+published on the dialog from `behavior.events`, so custom names work for open,
+dismiss and Escape. Bootstrap dialogs keep their jQuery/Bootstrap lifecycle.
+Status blocks, notices, submit controls and field groups are toggled with the
+theme-neutral `hidden` property (the legacy `d-none` class stays in sync), so
+the same config shows success/error in both Tailwind and Bootstrap without
+site-specific CSS. A site that already finishes the hide on the `hide` event
+(such as the MOD-20 workaround) will not get a duplicate `hidden` event.
+
 Widget capabilities are profile-independent as well. `location`,
 `autocomplete`, `map`, `price_info`, file inputs and wizard navigation are
 mounted from the config by the shared widget glue in both modes; the profile
