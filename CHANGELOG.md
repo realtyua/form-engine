@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.13] - 2026-12-19
+
+### Added
+
+- `tools/validate-configs.mjs`: directory-wide strict gate that validates every
+  `*.yml` in a data directory, prints the file name for each result and exits 1
+  on the first bad config. No config names are hard-coded, so a newly added form
+  is gated automatically.
+- `tools/validate-config-core.mjs`: shared parser, schema and strict-mode logic
+  for the single-file and directory CLIs; `validate-config.mjs <file> --strict`
+  keeps its existing output and exit behaviour.
+
 ## [1.0.12] - 2026-12-17
 
 ### Fixed
